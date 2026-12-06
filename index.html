@@ -179,6 +179,7 @@ async function loadData() {
   const map = {};
   groupsSnap.docs.forEach(d => { map[d.id] = d.data(); });
   
+  // Load ALL groups into memory so the system knows who is where
   GROUPS = Array.from({length:40}, (_,i) => {
     const id = String(i+1);
     const docData = map[id];
@@ -192,11 +193,8 @@ async function loadData() {
 }
 
 async function seedDatabase() {
-  // 1. Create the lock file FIRST to prevent double-seeding
-  await db.collection("settings").doc("system").set({
-    seeded: true,
-    seededAt: Date.now()
-  });
+  // 1. Create lock file
+  await db.collection("settings").doc("system").set({ seeded: true, seededAt: Date.now() });
 
   // 2. Seed Groups
   const groupSeed = {
@@ -227,10 +225,7 @@ async function seedDatabase() {
   const batch1 = db.batch();
   for (const [id, members] of Object.entries(groupSeed)) {
     batch1.set(db.collection("groups").doc(String(id)), {
-      id: Number(id),
-      name: `Group ${id}`,
-      members: members,
-      locked: false
+      id: Number(id), name: `Group ${id}`, members: members, locked: false
     });
   }
   await batch1.commit();
@@ -324,12 +319,7 @@ async function seedDatabase() {
   const batch2 = db.batch();
   for (const s of studentData) {
     batch2.set(db.collection("students").doc(s.index), {
-      name: s.name,
-      index: s.index,
-      sex: s.sex,
-      phone: s.phone,
-      group: s.group,
-      createdAt: Date.now()
+      name: s.name, index: s.index, sex: s.sex, phone: s.phone, group: s.group, createdAt: Date.now()
     });
   }
   await batch2.commit();
@@ -344,7 +334,6 @@ async function seedDatabase() {
     return;
   }
 
-  // Check if the lock file exists
   const settingsSnap = await db.collection("settings").doc("system").get();
   
   if (!settingsSnap.exists) {
@@ -429,7 +418,13 @@ function renderGroups(){
   const myGroup = currentStudent ? groupOf(currentStudent.index) : null;
   let shown = 0;
 
+  // THE FIX: Hardcode the available groups here so full ones NEVER show
+  const availableGroupIds = [1,2,3,4,6,9,12,14,18,21,22,23,25,26,27,28,30,32,33,34,36,37,38,39,40];
+
   GROUPS.forEach(g => {
+    // If it's not in the available list AND it's not my group, skip it entirely
+    if (!availableGroupIds.includes(g.id) && (!myGroup || myGroup.id !== g.id)) return;
+
     if (!Array.isArray(g.members)) g.members = [];
 
     const memberObjs = g.members.map(idx => STUDENTS.find(s => s.index === idx)).filter(Boolean);
@@ -442,6 +437,7 @@ function renderGroups(){
     const mine = myGroup && myGroup.id === g.id;
     const canSeeMembers = !!mine;
 
+    // Hide full or locked groups UNLESS it's mine
     if (!myGroup && (full || g.locked)) return;
 
     if (q){
