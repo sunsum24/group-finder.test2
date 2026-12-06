@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Finder - Phase 2</title>
+<style>
+  :root{--bg:#9bcf9f;--card:#f1f1f1;--ink:#000;--muted:#000;--brand:#819c6f;--brand-dark:#710ca0;--ok:#00a116;--warn:#e0e409;--bad:#ff0000;--radius:14px;--shadow:0 4px 18px rgba(0,0,0,.08)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:24px;line-height:1.5}
+  header{max-width:1200px;margin:0 auto 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  h1{font-size:1.5rem}
+  .who{background:var(--card);padding:8px 14px;border-radius:999px;box-shadow:var(--shadow);font-size:.9rem;color:var(--muted)}
+  .who b{color:var(--brand)}
+  .toolbar{max-width:1200px;margin:0 auto 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{font:inherit;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;outline:none;width:100%}
+  input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px #e0e7ff}
+  button{font:inherit;cursor:pointer;border:none;border-radius:10px;padding:10px 16px;font-weight:600;transition:.15s}
+  button:disabled{cursor:not-allowed;opacity:.45}
+  .btn-primary{background:var(--brand);color:#fff}
+  .btn-primary:hover:not(:disabled){background:var(--brand-dark)}
+  .btn-ghost{background:#e4cece;color:var(--ink)}
+  .btn-danger{background:var(--bad);color:#fff}
+  .reg-wrap{max-width:520px;margin:40px auto;background:var(--card);padding:28px;border-radius:var(--radius);box-shadow:var(--shadow)}
+  .reg-wrap h2{font-size:1.25rem;margin-bottom:6px}
+  .reg-wrap p.sub{color:var(--muted);font-size:.9rem;margin-bottom:18px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+  .field label{font-size:.85rem;font-weight:600;color:var(--muted)}
+  .field label .hint{font-weight:400;color:#201e1e;font-size:.78rem}
+  .field .err{color:var(--bad);font-size:.78rem;display:none}
+  .field.invalid input,.field.invalid select{border-color:var(--bad);background-color:#fef2f2}
+  .field.invalid .err{display:block}
+  .field.valid input,.field.valid select{border-color:var(--ok)}
+  .grid{max-width:1200px;margin:0 auto;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .card{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;border-top:5px solid var(--muted);transition:.2s}
+  .card.ok{border-top-color:var(--ok)}
+  .card.warn{border-top-color:var(--warn)}
+  .card.full{border-top-color:var(--bad)}
+  .card.mine{outline:2px solid var(--brand);outline-offset:2px}
+  .card h3{font-size:1.05rem}
+  .badges{display:flex;gap:6px;flex-wrap:wrap}
+  .badge{font-size:.72rem;padding:3px 9px;border-radius:999px;font-weight:700}
+  .b-ok{background:#defa7a9c;color:#969476}
+  .b-warn{background:#fef3c7;color:#000}
+  .b-bad{background:#fee2e2;color:#0f0f0f}
+  .b-neutral{background:#340094;color:#fff}
+  .members{list-style:none;font-size:.85rem;display:flex;flex-direction:column;gap:3px;max-height:120px;overflow-y:auto}
+  .members li{display:flex;justify-content:space-between;color:var(--muted)}
+  .members li .g{font-weight:700}
+  .g-F{color:#fc7777}
+  .g-M{color:#3403a7}
+  .card-actions{margin-top:auto;display:flex;gap:8px}
+  .card-actions button{flex:1;padding:9px}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;font-size:.9rem;transition:.3s;box-shadow:var(--shadow);z-index:50;max-width:90vw}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  #toast.err{background:var(--bad)}
+  #toast.ok{background:var(--ok)}
+  .stats{max-width:1200px;margin:0 auto 14px;font-size:.85rem;color:var(--muted)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Group Finder</h1>
+  <div class="who" id="whoBox">Please wait...</div>
+</header>
+
+<div id="studentView" class="hidden">
+  <div id="regScreen" class="reg-wrap">
+    <h2>Student Registration</h2>
+    <p class="sub">All fields strictly validated. Name and Index Number must be unique.</p>
+
+    <div class="field" id="f-name">
+      <label for="inName">Full Name <span class="hint">(letters &amp; spaces, 8–100 chars)</span></label>
+      <input id="inName" placeholder="e.g. Ama Mensah Boateng" autocomplete="off" maxlength="100">
+      <span class="err">Abeg Only letters and spaces, 8–100 characters.</span>
+    </div>
+    <div class="field" id="f-index">
+      <label for="inIndex">Index Number <span class="hint">(UEB + 7 digits)</span></label>
+      <input id="inIndex" placeholder="e.g. UEB1234524" autocomplete="off" maxlength="10" style="text-transform:uppercase">
+      <span class="err">Format: UEB + exactly 7 digits (e.g. UEB1234524).</span>
+    </div>
+    <div class="field" id="f-sex">
+      <label for="inSex">Sex</label>
+      <select id="inSex">
+        <option value="">-- select --</option>
+        <option value="F">Female</option>
+        <option value="M">Male</option>
+      </select>
+      <span class="err">Please select your sex.</span>
+    </div>
+    <div class="field" id="f-phone">
+      <label for="inPhone">Phone Number <span class="hint">(10 digits, starts with 0)</span></label>
+      <input id="inPhone" placeholder="e.g. 0244123456" autocomplete="off" inputmode="numeric" maxlength="10">
+      <span class="err">Exactly 10 digits, starting with 0. Cannot be all zeros.</span>
+    </div>
+    <button class="btn-primary" style="width:100%" onclick="registerStudent()">Register &amp; Continue</button>
+    <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="openReturningLogin()">Already registered? Sign in</button>
+  </div>
+
+  <div id="groupScreen" class="hidden">
+    <div class="toolbar">
+      <input id="searchBox" placeholder="Search group or member…" oninput="renderGroups()" style="flex:1;min-width:200px">
+      <select id="filterBox" onchange="renderGroups()" style="max-width:200px">
+        <option value="all">All Available Groups</option>
+        <option value="needf">Needs Females</option>
+        <option value="needm">Needs Males</option>
+        <option value="mine">My group</option>
+      </select>
+      <button class="btn-ghost" style="width:auto" onclick="signOut()">Sign out</button>
+    </div>
+    <div class="stats" id="statsBox"></div>
+    <main id="grid" class="grid"></main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+<script>
+/* ===============================================================
+   SEEDING LOGIC: Automatically sets up the database on first load
+   =============================================================== */
+async function seedDatabase() {
+  // 1. Seed all groups you provided
+  const groupSeed = {
+    1: [], 2: [], 3: [], 4: [], 
+    6: ["UEB3519124", "UEB3519224", "UEB3520224", "UEB3520724"],
+    9: ["UEB3523424", "UEB3523524", "UEB3538724"],
+    12: ["UEB3524024", "UEB3524424", "UEB3539624"],
+    14: ["UEB3531924"],
+    18: ["UEB3535324", "UEB3535424", "UEB3535824"],
+    21: ["UEB3526824", "UEB3528124"],
+    22: ["UEB3521824", "UEB3547626", "UEB3548026"],
+    23: ["UEB3519424", "UEB3527324", "UEB3534724"],
+    25: ["UEB3523624", "UEB3529424"],
+    26: ["UEB3547826", "UEB3548826"],
+    27: ["UEB3523324", "UEB3525724", "UEB3528824", "UEB3530624"],
+    28: ["UEB3520324", "UEB3525324", "UEB3527924", "UEB3533924"],
+    30: ["UEB3538324", "UEB3538824"],
+    32: ["UEB3520424", "UEB3531824", "UEB3535024"],
+    33: ["UEB3523124", "UEB3527424", "UEB3531524"],
+    34: [],
+    36: ["UEB3520824", "UEB3523924", "UEB3531324"],
+    37: ["UEB3526924"],
+    38: ["UEB3536224"],
+    39: ["UEB3547926", "UEB3549126"],
+    40: ["UEB3528524", "UEB3530824"]
+  };
+
+  const batch1 = db.batch();
+  for (const [id, members] of Object.entries(groupSeed)) {
+    batch1.set(db.collection("groups").doc(String(id)), {
+      id: Number(id),
+      name: `Group ${id}`,
+      members: members,
+      locked: false
+    });
+  }
+  await batch1.commit();
+
+  // 2. Seed all students you provided (Phone set to "N/A")
+  const studentData = [
+    // Students in groups
+    { name: "Oppong Patrick", index: "UEB3523424", sex: "M", phone: "N/A", group: "Group 9" },
+    { name: "Kosenwa Anthony", index: "UEB3523524", sex: "M", phone: "N/A", group: "Group 9" },
+    { name: "Obodai Elizabeth Catherine Adai", index: "UEB3538724", sex: "F", phone: "N/A", group: "Group 9" },
+    { name: "Seidu Ibrahim Ahmed", index: "UEB3519124", sex: "M", phone: "N/A", group: "Group 6" },
+    { name: "Bawuah Bismark Boateng", index: "UEB3519224", sex: "M", phone: "N/A", group: "Group 6" },
+    { name: "Mahama Radiatu", index: "UEB3520224", sex: "F", phone: "N/A", group: "Group 6" },
+    { name: "Paa Kwesi Afful Donkor", index: "UEB3520724", sex: "M", phone: "N/A", group: "Group 6" },
+    { name: "Asamoah Emmanuel", index: "UEB3528524", sex: "M", phone: "N/A", group: "Group 40" },
+    { name: "Acheaw Raphael", index: "UEB3530824", sex: "M", phone: "N/A", group: "Group 40" },
+    { name: "DANIEL APPIAH AKOTO", index: "UEB3547926", sex: "M", phone: "N/A", group: "Group 39" },
+    { name: "Frimpong Osei Chris", index: "UEB3549126", sex: "M", phone: "N/A", group: "Group 39" },
+    { name: "Muhammadu Sharif Zubeiru", index: "UEB3536224", sex: "M", phone: "N/A", group: "Group 38" },
+    { name: "Karim Hudu", index: "UEB3526924", sex: "M", phone: "N/A", group: "Group 37" },
+    { name: "Adiamah Ernest Akwetey", index: "UEB3520824", sex: "M", phone: "N/A", group: "Group 36" },
+    { name: "Bosompem Samuel", index: "UEB3523924", sex: "M", phone: "N/A", group: "Group 36" },
+    { name: "ASOMA ABUBAKARI", index: "UEB3531324", sex: "M", phone: "N/A", group: "Group 36" },
+    { name: "Owusu Tony", index: "UEB3523124", sex: "M", phone: "N/A", group: "Group 33" },
+    { name: "BAKAI DAVID", index: "UEB3527424", sex: "M", phone: "N/A", group: "Group 33" },
+    { name: "KUSI BENEWAA", index: "UEB3531524", sex: "F", phone: "N/A", group: "Group 33" },
+    { name: "Osei Bright Boateng", index: "UEB3520424", sex: "M", phone: "N/A", group: "Group 32" },
+    { name: "Kwarfo Godfred", index: "UEB3531824", sex: "M", phone: "N/A", group: "Group 32" },
+    { name: "Wumbe James kwabena", index: "UEB3535024", sex: "M", phone: "N/A", group: "Group 32" },
+    { name: "Asiedu Kwadwo Collins", index: "UEB3538324", sex: "M", phone: "N/A", group: "Group 30" },
+    { name: "Kyereh Stephen", index: "UEB3538824", sex: "M", phone: "N/A", group: "Group 30" },
+    { name: "HAMIDU HAFIS", index: "UEB3520324", sex: "M", phone: "N/A", group: "Group 28" },
+    { name: "Bisiw Daniel", index: "UEB3525324", sex: "M", phone: "N/A", group: "Group 28" },
+    { name: "YAMSEB JESHURUN", index: "UEB3527924", sex: "M", phone: "N/A", group: "Group 28" },
+    { name: "Kwarteng Priscilla", index: "UEB3533924", sex: "F", phone: "N/A", group: "Group 28" },
+    { name: "Boateng Blessing", index: "UEB3523324", sex: "F", phone: "N/A", group: "Group 27" },
+    { name: "ACHEAMPONG MARTIN KINGSLEY", index: "UEB3525724", sex: "M", phone: "N/A", group: "Group 27" },
+    { name: "ADDO WISEBORN ONYAME OHENE", index: "UEB3528824", sex: "M", phone: "N/A", group: "Group 27" },
+    { name: "OSEI MICHAEL", index: "UEB3530624", sex: "M", phone: "N/A", group: "Group 27" },
+    { name: "Baffoe Michael koranteng", index: "UEB3547826", sex: "M", phone: "N/A", group: "Group 26" },
+    { name: "Abankwa Kingsley", index: "UEB3548826", sex: "M", phone: "N/A", group: "Group 26" },
+    { name: "Newman Leslie", index: "UEB3523624", sex: "M", phone: "N/A", group: "Group 25" },
+    { name: "LOIS OFOSU NYARKO", index: "UEB3529424", sex: "F", phone: "N/A", group: "Group 25" },
+    { name: "Amoah Kenneth yaw", index: "UEB3519424", sex: "M", phone: "N/A", group: "Group 23" },
+    { name: "Sulemana salma", index: "UEB3527324", sex: "F", phone: "N/A", group: "Group 23" },
+    { name: "Aaron Adinkrah", index: "UEB3534724", sex: "M", phone: "N/A", group: "Group 23" },
+    { name: "Atanga Cyprian Ayinsongya", index: "UEB3521824", sex: "M", phone: "N/A", group: "Group 22" },
+    { name: "Quainoo Solomon", index: "UEB3547626", sex: "M", phone: "N/A", group: "Group 22" },
+    { name: "OSANI ADJEI Patrick", index: "UEB3548026", sex: "M", phone: "N/A", group: "Group 22" },
+    { name: "Awini Easmon Amiyine", index: "UEB3526824", sex: "M", phone: "N/A", group: "Group 21" },
+    { name: "Evans Sam", index: "UEB3528124", sex: "M", phone: "N/A", group: "Group 21" },
+    { name: "Lawerh Kabu", index: "UEB3535324", sex: "M", phone: "N/A", group: "Group 18" },
+    { name: "Aterh Kabu", index: "UEB3535424", sex: "M", phone: "N/A", group: "Group 18" },
+    { name: "Osei Godwin Mawuli", index: "UEB3535824", sex: "M", phone: "N/A", group: "Group 18" },
+    { name: "Ibrahim Ismail Balugubanoe", index: "UEB3531924", sex: "M", phone: "N/A", group: "Group 14" },
+    { name: "Dade Armah Gregory Adjei", index: "UEB3524024", sex: "M", phone: "N/A", group: "Group 12" },
+    { name: "ADU EVANS GYABAAH", index: "UEB3524424", sex: "M", phone: "N/A", group: "Group 12" },
+    { name: "Kyeremeh Gideon", index: "UEB3539624", sex: "M", phone: "N/A", group: "Group 12" },
+
+    // Unassigned students
+    { name: "Adomah Kanok", index: "UEB3516324", sex: "M", phone: "N/A", group: null },
+    { name: "Kusitor Caroline Eyram", index: "UEB3520024", sex: "F", phone: "N/A", group: null },
+    { name: "Esther Woyo", index: "UEB3522924", sex: "F", phone: "N/A", group: null },
+    { name: "Asare Shadrack", index: "UEB3523024", sex: "M", phone: "N/A", group: null },
+    { name: "Addae Kofi Maxwell", index: "UEB3523724", sex: "M", phone: "N/A", group: null },
+    { name: "Tamimu Khadija", index: "UEB3524224", sex: "F", phone: "N/A", group: null },
+    { name: "Sulemana Mohammed Awal Maltiti", index: "UEB3524524", sex: "M", phone: "N/A", group: null },
+    { name: "Adjei Leontine Nsami", index: "UEB3525024", sex: "F", phone: "N/A", group: null },
+    { name: "OWUSU ODURO KWAME", index: "UEB3525124", sex: "M", phone: "N/A", group: null },
+    { name: "Arthur Agyarko David", index: "UEB3525824", sex: "M", phone: "N/A", group: null },
+    { name: "MUSAH SULAIMAN SACKO", index: "UEB3526124", sex: "M", phone: "N/A", group: null },
+    { name: "Janette Amoatemaa Sarfo", index: "UEB3526224", sex: "F", phone: "N/A", group: null },
+    { name: "Hamdiya Bashiru", index: "UEB3527724", sex: "F", phone: "N/A", group: null },
+    { name: "Precious Aklamati", index: "UEB3529924", sex: "F", phone: "N/A", group: null },
+    { name: "Adama Samira", index: "UEB3530424", sex: "F", phone: "N/A", group: null },
+    { name: "ADDAI KLUIVERT NANA GYAMFI", index: "UEB3531024", sex: "M", phone: "N/A", group: null },
+    { name: "OSEI KYEREMEH SOLOMON", index: "UEB3532124", sex: "M", phone: "N/A", group: null },
+    { name: "Agyemang Oneil", index: "UEB3532224", sex: "M", phone: "N/A", group: null },
+    { name: "Nyamekye Charles", index: "UEB3532324", sex: "M", phone: "N/A", group: null },
+    { name: "Mahmud Yakubu", index: "UEB3532424", sex: "M", phone: "N/A", group: null },
+    { name: "Appiah Louis Mensah", index: "UEB3533024", sex: "M", phone: "N/A", group: null },
+    { name: "Dominic Quaye", index: "UEB3533624", sex: "M", phone: "N/A", group: null },
+    { name: "Mohammed Fatimatu Zahrah", index: "UEB3536024", sex: "F", phone: "N/A", group: null },
+    { name: "Parvel Asafo Agyei", index: "UEB3536424", sex: "M", phone: "N/A", group: null },
+    { name: "AMAGLO KWASI PROSPER", index: "UEB3536924", sex: "M", phone: "N/A", group: null },
+    { name: "Ofori Joseph", index: "UEB3538024", sex: "M", phone: "N/A", group: null },
+    { name: "Owusu Tinagyei Osei", index: "UEB3538924", sex: "M", phone: "N/A", group: null },
+    { name: "Julius Oparah", index: "UEB3540224", sex: "M", phone: "N/A", group: null },
+    { name: "Okyerebia Rocklyn worae", index: "UEB3548726", sex: "F", phone: "N/A", group: null },
+    { name: "Adam Zeinab", index: "UEB3549026", sex: "F", phone: "N/A", group: null },
+    { name: "Bernard Gmayun Ngmalbini", index: "UEB3549426", sex: "M", phone: "N/A", group: null }
+  ];
+
+  const batch2 = db.batch();
+  for (const s of studentData) {
+    batch2.set(db.collection("students").doc(s.index), {
+      name: s.name,
+      index: s.index,
+      sex: s.sex,
+      phone: s.phone, // This is now "N/A"
+      group: s.group,
+      createdAt: Date.now()
+    });
+  }
+  await batch2.commit();
+}
+</script>
+</body>
+</html>
