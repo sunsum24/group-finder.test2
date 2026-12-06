@@ -122,11 +122,78 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 
 <script>
-/* ===============================================================
-   SEEDING LOGIC: Automatically sets up the database on first load
-   =============================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBkuchFkiBaJwJOK1EbtC6D_uMdyFrdC1Q", 
+  authDomain: "group-finder2.firebaseapp.com",
+  projectId: "group-finder2",
+  storageBucket: "group-finder2.firebasestorage.app",
+  messagingSenderId: "452047978154",
+  appId: "1:452047978154:web:004608cda180e867685ad3"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+let STUDENTS = [];
+let GROUPS = [];
+let currentStudent = null;
+
+const norm = s => (s || "").trim().toLowerCase();
+const groupOf = index => GROUPS.find(g => g.members.includes(index)) || null;
+
+function toast(msg, type=""){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "show " + type;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = "", 3000);
+}
+
+function showRegScreen(){
+  document.getElementById("studentView").classList.remove("hidden");
+  document.getElementById("regScreen").classList.remove("hidden");
+  document.getElementById("groupScreen").classList.add("hidden");
+  document.getElementById("whoBox").textContent = "Student Portal";
+}
+
+function showGroupScreen(){
+  document.getElementById("studentView").classList.remove("hidden");
+  document.getElementById("regScreen").classList.add("hidden");
+  document.getElementById("groupScreen").classList.remove("hidden");
+  if (currentStudent){
+    document.getElementById("whoBox").innerHTML =
+      `Signed in as <b>${currentStudent.name.split(' ')[0]}</b>`;
+  }
+  renderGroups();
+}
+
+async function loadData() {
+  const [studentsSnap, groupsSnap] = await Promise.all([
+    db.collection("students").get(),
+    db.collection("groups").get()
+  ]);
+
+  STUDENTS = studentsSnap.docs.map(d => d.data());
+  
+  const map = {};
+  groupsSnap.docs.forEach(d => { map[d.id] = d.data(); });
+  
+  const availableGroupIds = [1,2,3,4,6,9,12,14,18,21,22,23,25,26,27,28,30,32,33,34,36,37,38,39,40];
+  
+  GROUPS = availableGroupIds.map(id => {
+    const groupId = String(id);
+    const docData = map[groupId];
+    return {
+      id: id,
+      name: `Group ${id}`,
+      members: docData && Array.isArray(docData.members) ? docData.members : [],
+      locked: docData ? !!docData.locked : false
+    };
+  });
+}
+
 async function seedDatabase() {
-  // 1. Seed all groups you provided
   const groupSeed = {
     1: [], 2: [], 3: [], 4: [], 
     6: ["UEB3519124", "UEB3519224", "UEB3520224", "UEB3520724"],
@@ -163,9 +230,7 @@ async function seedDatabase() {
   }
   await batch1.commit();
 
-  // 2. Seed all students you provided (Phone set to "N/A")
   const studentData = [
-    // Students in groups
     { name: "Oppong Patrick", index: "UEB3523424", sex: "M", phone: "N/A", group: "Group 9" },
     { name: "Kosenwa Anthony", index: "UEB3523524", sex: "M", phone: "N/A", group: "Group 9" },
     { name: "Obodai Elizabeth Catherine Adai", index: "UEB3538724", sex: "F", phone: "N/A", group: "Group 9" },
@@ -217,8 +282,6 @@ async function seedDatabase() {
     { name: "Dade Armah Gregory Adjei", index: "UEB3524024", sex: "M", phone: "N/A", group: "Group 12" },
     { name: "ADU EVANS GYABAAH", index: "UEB3524424", sex: "M", phone: "N/A", group: "Group 12" },
     { name: "Kyeremeh Gideon", index: "UEB3539624", sex: "M", phone: "N/A", group: "Group 12" },
-
-    // Unassigned students
     { name: "Adomah Kanok", index: "UEB3516324", sex: "M", phone: "N/A", group: null },
     { name: "Kusitor Caroline Eyram", index: "UEB3520024", sex: "F", phone: "N/A", group: null },
     { name: "Esther Woyo", index: "UEB3522924", sex: "F", phone: "N/A", group: null },
@@ -258,12 +321,261 @@ async function seedDatabase() {
       name: s.name,
       index: s.index,
       sex: s.sex,
-      phone: s.phone, // This is now "N/A"
+      phone: s.phone,
       group: s.group,
       createdAt: Date.now()
     });
   }
   await batch2.commit();
+}
+
+(async function boot(){
+  try {
+    await auth.signInAnonymously();
+  } catch(e){
+    console.error("auth:", e);
+    document.getElementById("whoBox").textContent = "Auth failed — reload the page";
+    return;
+  }
+
+  const checkSnap = await db.collection("groups").limit(1).get();
+  if (checkSnap.empty) {
+    document.getElementById("whoBox").textContent = "Setting up system... Please wait.";
+    await seedDatabase();
+  }
+
+  await loadData();
+  showRegScreen();
+})();
+
+async function registerStudent(){
+  const name  = document.getElementById("inName").value.trim();
+  const index = document.getElementById("inIndex").value.trim().toUpperCase();
+  const sex   = document.getElementById("inSex").value;
+  const phone = document.getElementById("inPhone").value.trim();
+
+  const FORMATS = { name:/^[A-Za-z][A-Za-z ]{8,99}$/, index:/^UEB\d{7}$/, phone:/^0\d{9}$/, sex:/^[FM]$/ };
+  ["f-name","f-index","f-sex","f-phone"].forEach(id =>
+    document.getElementById(id).classList.remove("invalid","valid"));
+  let ok = true;
+  const flag = id => { document.getElementById("f-"+id).classList.add("invalid"); ok = false; };
+
+  if (!FORMATS.name.test(name))   flag("name");
+  if (!FORMATS.index.test(index)) flag("index");
+  if (!FORMATS.sex.test(sex))     flag("sex");
+  if (!FORMATS.phone.test(phone)) flag("phone");
+  if (phone === "0000000000"){ document.getElementById("f-phone").classList.add("invalid"); return toast("Phone cannot be all zeros.", "err"); }
+  if (!ok) return toast("Charley fix the highlighted fields in red.", "err");
+
+  if (STUDENTS.some(s => norm(s.name) === norm(name))){ flag("name"); return toast("Abeg name is already registered.", "err"); }
+  if (STUDENTS.some(s => s.index === index)){ flag("index"); return toast("Boss index number is already registered.", "err"); }
+
+  const student = { name, index, sex, phone, group: null, createdAt: Date.now() };
+
+  try {
+    await db.collection("students").doc(index).set(student);
+    await loadData();
+    currentStudent = student;
+    toast(`Welcome, ${name}! Choose a group now.`, "ok");
+    showGroupScreen();
+  } catch(e){
+    toast("Registration failed: " + e.message, "err");
+    console.error(e);
+  }
+}
+
+async function openReturningLogin(){
+  const index = (prompt("Enter your registered Index Number:") || "").trim().toUpperCase();
+  if (!index) return;
+  try {
+    const snap = await db.collection("students").doc(index).get();
+    if (!snap.exists) return toast("Abeg no student found with that index number.", "err");
+    await loadData();
+    currentStudent = snap.data();
+    toast(`Welcome back, ${currentStudent.name}!`, "ok");
+    showGroupScreen();
+  } catch(e){
+    toast("Login failed: " + e.message, "err");
+  }
+}
+
+function signOut(){
+  currentStudent = null;
+  ["inName","inIndex","inSex","inPhone"].forEach(id => document.getElementById(id).value = "");
+  document.querySelectorAll(".field").forEach(f => f.classList.remove("invalid","valid"));
+  showRegScreen();
+}
+
+function renderGroups(){
+  const grid = document.getElementById("grid");
+  if (!grid) return;
+
+  const searchBox = document.getElementById("searchBox");
+  const filterBox = document.getElementById("filterBox");
+  if (!searchBox || !filterBox) return;
+
+  const q = norm(searchBox.value);
+  const filter = filterBox.value;
+  grid.innerHTML = "";
+
+  const myGroup = currentStudent ? groupOf(currentStudent.index) : null;
+  let shown = 0;
+
+  GROUPS.forEach(g => {
+    if (!Array.isArray(g.members)) g.members = [];
+
+    const memberObjs = g.members.map(idx => STUDENTS.find(s => s.index === idx)).filter(Boolean);
+    const f = memberObjs.filter(s => s.sex === "F").length;
+    const m = memberObjs.filter(s => s.sex === "M").length;
+    const full = g.members.length >= 5;
+    const enoughF = f >= 2;
+    const enoughM = m >= 2;
+    const isBalanced = enoughF && enoughM;
+    const mine = myGroup && myGroup.id === g.id;
+    const canSeeMembers = !!mine;
+
+    if (!myGroup && (full || g.locked)) return;
+
+    if (q){
+      const hay = g.name.toLowerCase();
+      const memberHay = canSeeMembers
+        ? memberObjs.map(mm => (mm?.name||"") + " " + (mm?.index||"")).join(" ").toLowerCase()
+        : "";
+      if (!(hay + " " + memberHay).includes(q)) return;
+    }
+    if (filter === "needf" && enoughF) return;
+    if (filter === "needm" && enoughM) return;
+    if (filter === "mine" && !mine) return;
+
+    shown++;
+
+    let status = "warn";
+    if (full) status = "full";
+    else if (isBalanced && g.members.length > 0) status = "ok";
+
+    let badges = `<span class="badge b-neutral">${g.members.length}/5</span>`;
+    badges += f >= 2
+      ? `<span class="badge b-ok">Females: ${f}</span>`
+      : `<span class="badge b-warn">Needs Females: ${2-f}</span>`;
+    badges += m >= 2
+      ? `<span class="badge b-ok">Males: ${m}</span>`
+      : `<span class="badge b-warn">Needs Males: ${2-m}</span>`;
+    if (full) badges += `<span class="badge b-bad">Full</span>`;
+    if (g.locked) badges += `<span class="badge b-neutral"> Locked</span>`;
+
+    let memberListHTML;
+    if (canSeeMembers){
+      memberListHTML = memberObjs.length
+        ? memberObjs.map(mem => `
+            <li>
+              <span>${mem?.name || 'Unknown'} <small style="color:#9ca3af">(${mem?.index || 'N/A'})</small></span>
+              <span class="g g-${mem?.sex || 'M'}">${mem?.sex || '?'}</span>
+            </li>`).join("")
+        : `<li style="color:#9ca3af">No members yet</li>`;
+    } else {
+      memberListHTML = `<li style="color:#9ca3af;font-style:italic"> Join this group to see members</li>`;
+    }
+
+    let actionHTML;
+    if (mine && !g.locked) actionHTML = `<button class="btn-danger" onclick="leaveGroup(${g.id})">Leave</button>`;
+    else if (mine && g.locked) actionHTML = `<button class="btn-ghost" disabled> Locked — you're in</button>`;
+    else if (myGroup) actionHTML = `<button class="btn-ghost" disabled>In ${myGroup.name}</button>`;
+    else if (g.locked) actionHTML = `<button class="btn-ghost" disabled>Locked</button>`;
+    else if (full) actionHTML = `<button class="btn-ghost" disabled>Full</button>`;
+    else actionHTML = `<button class="btn-primary" onclick="joinGroup(${g.id})">Join</button>`;
+
+    const card = document.createElement("div");
+    card.className = `card ${status} ${mine ? "mine" : ""}`;
+    card.innerHTML = `
+      <h3>${g.name}</h3>
+      <div class="badges">${badges}</div>
+      <ul class="members">${memberListHTML}</ul>
+      <div class="card-actions">${actionHTML}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  document.getElementById("statsBox").textContent =
+    `Showing ${shown} available groups · ${STUDENTS.length} student(s) registered · ${GROUPS.reduce((a,g)=>a+g.members.length,0)} placed`;
+
+  if (!shown) grid.innerHTML =
+    `<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:40px">Chairman no groups match your filter.</div>`;
+}
+
+async function joinGroup(groupId){
+  const s = currentStudent;
+  if (!s) return toast("Sign in first.", "err");
+  if (groupOf(s.index)) return toast("Charley you have a group. Leave it first.", "err");
+
+  const groupRef = db.collection("groups").doc(String(groupId));
+  toast("Joining group...", "");
+
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(groupRef);
+
+      const base = snap.exists ? snap.data() : { id: groupId, name: `Group ${groupId}`, members: [], locked: false };
+      const cur = Array.isArray(base.members) ? base.members : [];
+
+      if (base.locked) throw new Error("Abeg group is locked.");
+      if (cur.includes(s.index)) throw new Error("You're already in this group.");
+      if (cur.length >= 5) throw new Error("Boss, aha ayɛ ma (max 5).");
+
+      const objs = cur.map(idx => STUDENTS.find(st => st.index === idx)).filter(Boolean);
+      const ff = objs.filter(st => st.sex === "F").length;
+      const mm = objs.filter(st => st.sex === "M").length;
+      if (s.sex === "F" && ff >= 3) throw new Error("This group already has 3 females. Join a different one");
+      if (s.sex === "M" && mm >= 3) throw new Error("This group already has 3 males. Join a different one");
+
+      const updated = [...cur, s.index];
+      const newF = s.sex === "F" ? ff + 1 : ff;
+      const newM = s.sex === "M" ? mm + 1 : mm;
+      const shouldLock = updated.length >= 5 && newF >= 2 && newM >= 2;
+
+      tx.set(groupRef, {
+        id: groupId,
+        name: base.name || `Group ${groupId}`,
+        members: updated,
+        locked: shouldLock || !!base.locked
+      }, { merge: true });
+    });
+
+    await db.collection("students").doc(s.index).set({ ...s, group: `Group ${groupId}` }, { merge: true });
+    await loadData();
+    currentStudent = { ...s, group: `Group ${groupId}` };
+    toast(`Joined Group ${groupId}.`, "ok");
+    showGroupScreen();
+  } catch(e){
+    toast("Attention boss! " + e.message, "err");
+  }
+}
+
+async function leaveGroup(groupId){
+  const s = currentStudent;
+  if (!s) return;
+  const groupRef = db.collection("groups").doc(String(groupId));
+
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(groupRef);
+      if (!snap.exists) throw new Error("Group not found.");
+      const g = snap.data();
+      if (g.locked) throw new Error("Cannot leave a locked group. Stay okay...");
+      const cur = Array.isArray(g.members) ? g.members : [];
+      tx.set(groupRef, {
+        members: cur.filter(i => i !== s.index),
+        locked: false
+      }, { merge: true });
+    });
+
+    await db.collection("students").doc(s.index).set({ ...s, group: null }, { merge: true });
+    await loadData();
+    currentStudent = { ...s, group: null };
+    toast("Left group.", "");
+    showGroupScreen();
+  } catch(e){
+    toast("Leave failed: " + e.message, "err");
+  }
 }
 </script>
 </body>
